@@ -175,3 +175,18 @@ def test_block_sequence_of_plain_scalars_is_not_dropped():
     assert list(d["triggers"]) == ["push", "pull_request", "workflow_dispatch"]
     d2 = loads("branches:\n  - main\n  - release\n")
     assert list(d2["branches"]) == ["main", "release"]
+
+
+def test_unclosed_flow_raises_yaml_error_instead_of_recursing():
+    import pytest
+
+    from civet.yamlscan import YamlError
+
+    with pytest.raises(YamlError):
+        loads("k: [")
+
+
+def test_utf8_bom_does_not_hide_top_level_keys():
+    doc = loads("\ufeffname: ci\non: push\n")
+    assert doc["name"] == "ci"
+    assert doc["on"] == "push"

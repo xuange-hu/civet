@@ -135,7 +135,9 @@ def _unquote(text: str) -> str:
     return text
 
 
-def _flow_scalar(token: str) -> Any:
+def _flow_scalar(token: str, depth: int = 0) -> Any:
+    if depth > 64:
+        raise YamlError("flow collection nesting is too deep")
     token = token.strip()
     if token in ("", "~", "null", "Null", "NULL"):
         return None
@@ -146,7 +148,13 @@ def _flow_scalar(token: str) -> Any:
     if len(token) >= 2 and token[0] == token[-1] and token[0] in "\"'":
         return _unquote(token)
     if token.startswith(("[", "{")):
-        return _flow(token)
+        # An unclosed collection is not a nested collection: recursing into
+        # the same token forever used to crash the whole audit.
+        if (token[0] == "[" and not token.endswith("]")) or (
+            token[0] == "{" and not token.endswith("}")
+        ):
+            raise YamlError(f"unclosed flow collection: {token[:40]!r}")
+        return _flow(token, depth + 1)
     try:
         return int(token)
     except ValueError:
@@ -189,12 +197,14 @@ def _split_flow(body: str) -> list[str]:
     return [p.strip() for p in parts]
 
 
-def _flow(text: str) -> Any:
+def _flow(text: str, depth: int = 0) -> Any:
+    if depth > 64:
+        raise YamlError("flow collection nesting is too deep")
     text = text.strip()
     if text.startswith("[") and text.endswith("]"):
         out = L()
         for i, part in enumerate(_split_flow(text[1:-1])):
-            out.append(_flow_scalar(part))
+            out.append(_flow_scalar(part, depth + 1))
             out.ilines[i] = 0
         return out
     if text.startswith("{") and text.endswith("}"):
@@ -205,13 +215,13 @@ def _flow(text: str) -> Any:
                 continue
             key, rest = kv
             key = _unquote(key)
-            value = _flow_scalar(rest) if rest else None
+            value = _flow_scalar(rest, depth + 1) if rest else None
             if isinstance(value, str) and not isinstance(value, S):
                 value = S(value)
             out[key] = value
             out.klines[key] = 0
         return out
-    return _flow_scalar(text)
+    return _flow_scalar(text, depth + 1)
 
 
 class _Parser:
@@ -428,7 +438,7 @@ class _Parser:
 
 def loads(text: str) -> Any:
     """Parse the first document of ``text`` into S/M/L structures."""
-    text = text.replace("\t", "  ").replace("\r\n", "\n").replace("\r", "\n")
+    text = text.lstrip("\ufeff").replace("\t", "  ").replace("\r\n", "\n").replace("\r", "\n")
     if not text.strip():
         return M()
     return _Parser(text).parse_document()
@@ -441,7 +451,7 @@ def load_all(text: str) -> list[Any]:
     markers as noise, so without this split the second document would be
     merged into the first instead of returned separately.
     """
-    text = text.replace("\t", "  ").replace("\r\n", "\n").replace("\r", "\n")
+    text = text.lstrip("\ufeff").replace("\t", "  ").replace("\r\n", "\n").replace("\r", "\n")
     docs: list[Any] = []
     for chunk in re.split(r"(?m)^---\s*$", text):
         if not chunk.strip():
