@@ -300,8 +300,16 @@ def _check_step(wf: Workflow, job: Job, step: Step, emit: Callable[..., None]) -
         emit("CIV503", line, "Package runner resolves the newest published version at run time.", jid, label)
     if OUTPUT_CMD.search(run):
         emit("CIV504", line, "Uses the removed set-output/save-state workflow command.", jid, label)
-    if GITHUB_FILE.search(run) and re.search(r"\$\(|`|\$\w+|GITHUB_(?:ENV|PATH|OUTPUT)", run):
-        emit("CIV505", line, "Writes a dynamic value into GITHUB_ENV/GITHUB_PATH.", jid, label)
+    # The second alternation used to include GITHUB_(ENV|PATH|OUTPUT), which the
+    # first regex already guarantees is present -- so CIV505 fired on every
+    # write, including a plain `echo name=value >> $GITHUB_ENV`. The dynamic
+    # part can be either the value being written or the target itself.
+    file_write = GITHUB_FILE.search(run)
+    if file_write:
+        value, target = run[:file_write.start()], run[file_write.end():]
+        dynamic = re.compile(r"\$\(|`|\$\{?[A-Za-z_]")
+        if dynamic.search(value) or dynamic.search(target):
+            emit("CIV505", line, "Writes a dynamic value into GITHUB_ENV/GITHUB_PATH.", jid, label)
 
     # --- artifact / cache ----------------------------------------------
     if uses.startswith(("actions/cache", "actions/cache/restore", "actions/cache/save")) or "cache" in uses:

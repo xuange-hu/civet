@@ -298,6 +298,20 @@ def test_github_env_write():
     assert "CIV505" in ids
 
 
+def test_civ505_needs_a_dynamic_value_not_just_the_handle():
+    """The verdict regex included GITHUB_(ENV|PATH|OUTPUT), which the trigger
+    regex already guarantees, so CIV505 was a tautology: every write fired,
+    static ones included."""
+    head = "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: "
+    static, _ = scan(head + "echo \"A=1\" >> $GITHUB_ENV\n")
+    assert "CIV505" not in static
+    copied, _ = scan(head + "cat keys.txt >> $GITHUB_ENV\n")
+    assert "CIV505" not in copied
+    for dynamic in ('echo "A=$(cat f)" >> $GITHUB_ENV', 'echo "A=`date`" >> $GITHUB_ENV'):
+        ids, _ = scan(head + dynamic + "\n")
+        assert "CIV505" in ids, dynamic
+
+
 def test_cache_key_from_event():
     ids, _ = scan(
         "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n"
