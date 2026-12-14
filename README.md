@@ -47,7 +47,7 @@ audits while `zizmor` does not do general linting.
 | | zizmor | actionlint | **civet** |
 |---|---|---|---|
 | Language | Rust binary | Go binary | **pure Python, 0 deps** |
-| Install | download a release | download a release | **`pip install civet-audit`** |
+| Install | download a release | download a release | **`git clone` + `pip install -e .`** (PyPI name reserved, not published yet) |
 | Works offline / air-gapped | needs a binary | needs a binary | **yes — stdlib only** |
 | Parses YAML with | `serde_yaml` | custom | **its own reader, so it can keep line numbers** |
 | Evidence (file:line + source) | yes | yes | **yes, plus the raw line under every finding** |
@@ -55,16 +55,30 @@ audits while `zizmor` does not do general linting.
 | SARIF 2.1.0 | yes | yes | yes |
 | MCP server | no | no | **4 tools** |
 
+The same account also ships a much smaller workflow auditor, `workflowlint` (12
+rules, PyYAML, and a `pin` subcommand that rewrites mutable refs to SHAs).
+`civet` is the one to install for coverage; `workflowlint` exists because the
+dispatcher in `seclint` needed a 300-line engine it could vendor and because
+"warn" is cheaper than "fix" if nobody ships the fix. If both report
+differently on the same `pull_request_target` file, `civet`'s version is the
+one to trust — it has the larger rule set and the tests to match.
+
 The zero-dependency part is not austerity — it is the point. A scanner you cannot
 run on the slim container that *is* your CI is a scanner you will not run.
 
 ## Install
 
+The PyPI name is reserved but **nothing is published yet** — `pip install
+civet-audit` would 404 today. Two commands that do work:
+
 ```bash
-pip install civet-audit
-# or, without installing anything:
-uvx --from civet-audit civet .
+git clone https://github.com/xuange-hu/civet && cd civet
+pip install -e .            # then `civet scan .`
+# or, with no install at all (src layout, so PYTHONPATH is required):
+PYTHONPATH=src python3 -m civet --help
 ```
+
+Everything is stdlib, so there is nothing to resolve and nothing to break.
 
 ## Three steps
 
@@ -156,9 +170,15 @@ civet rules | grep injection    # one group
 ## CI gate
 
 ```yaml
+- uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+  with:
+    persist-credentials: false
+- uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+  with:
+    python-version: "3.12"
 - name: Audit workflows
   run: |
-    pip install civet-audit
+    pip install "git+https://github.com/xuange-hu/civet@v1"
     civet scan . --fail-on high --min-severity medium
 ```
 
@@ -183,7 +203,7 @@ civet scan . --ignore-rule CIV301 --ignore-group hygiene
 ## MCP server
 
 ```bash
-pip install "civet-audit[mcp]"
+pip install "civet[mcp] @ git+https://github.com/xuange-hu/civet@v1"
 civet-mcp
 ```
 
@@ -194,7 +214,7 @@ Claude Code / Cursor config:
   "mcpServers": {
     "civet": {
       "command": "uvx",
-      "args": ["--from", "civet-audit[mcp]", "civet-mcp"]
+      "args": ["--from", "git+https://github.com/xuange-hu/civet@v1", "civet-mcp"]
     }
   }
 }

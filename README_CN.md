@@ -45,7 +45,7 @@
 | | zizmor | actionlint | **civet** |
 |---|---|---|---|
 | 实现 | Rust 二进制 | Go 二进制 | **纯 Python，0 依赖** |
-| 安装 | 下载 release | 下载 release | **`pip install civet-audit`** |
+| 安装 | 下载 release | 下载 release | **`git clone` + `pip install -e .`**（PyPI 名字已占位，尚未发布） |
 | 离线 / 隔离网可用 | 需要二进制 | 需要二进制 | **能，只用标准库** |
 | YAML 解析 | serde_yaml | 自研 | **自研，因此能保住行号** |
 | 证据（file:line + 原文） | 有 | 有 | **有，每条结论下面都附原始行** |
@@ -53,15 +53,23 @@
 | SARIF 2.1.0 | 有 | 有 | 有 |
 | MCP Server | 无 | 无 | **4 个工具** |
 
+同一账号下还有一支更小的工作流审计器 `workflowlint`（12 条规则、依赖 PyYAML、带 `pin`
+子命令把可变 ref 改写成 SHA）。要覆盖面装 `civet`；`workflowlint` 存在的理由是
+`seclint` 需要一支三百行、能被 vendor 进去的引擎，以及「报出来」比「改掉」便宜——
+如果没人真的去修。两者对同一个 `pull_request_target` 文件结论不一致时，信 `civet`。
+
 零依赖不是为了省事，是重点本身：**在你的 CI 那个瘦身容器里跑不起来的扫描器，
 你最终就不会去跑它。**
 
 ## 安装
 
+PyPI 上的 `civet-audit` **还没有发布**——现在 `pip install civet-audit` 是 404。两条真能用的路：
+
 ```bash
-pip install civet-audit
-# 或者什么都不装：
-uvx --from civet-audit civet .
+git clone https://github.com/xuange-hu/civet && cd civet
+pip install -e .            # 之后有 civet 命令
+# 或者完全不安装（src 布局，需要 PYTHONPATH）：
+PYTHONPATH=src python3 -m civet --help
 ```
 
 ## 三步跑通
@@ -150,7 +158,7 @@ civet rules | grep injection   # 只看一组
 ```yaml
 - name: Audit workflows
   run: |
-    pip install civet-audit
+    pip install "git+https://github.com/xuange-hu/civet@v1"
     civet scan . --fail-on high --min-severity medium
 ```
 
@@ -174,7 +182,7 @@ civet scan . --ignore-rule CIV301 --ignore-group hygiene
 ## MCP Server
 
 ```bash
-pip install "civet-audit[mcp]"
+pip install "civet[mcp] @ git+https://github.com/xuange-hu/civet@v1"
 civet-mcp
 ```
 
@@ -185,7 +193,7 @@ Claude Code / Cursor 配置：
   "mcpServers": {
     "civet": {
       "command": "uvx",
-      "args": ["--from", "civet-audit[mcp]", "civet-mcp"]
+      "args": ["--from", "git+https://github.com/xuange-hu/civet@v1", "civet-mcp"]
     }
   }
 }
