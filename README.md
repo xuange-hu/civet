@@ -2,6 +2,7 @@
 
 # 🐱 civet
 
+
 **A security auditor for GitHub Actions workflows that runs anywhere Python runs.**
 
 37 deterministic rules · zero dependencies · evidence-first · SARIF for CI · MCP server
