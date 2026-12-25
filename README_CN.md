@@ -233,7 +233,7 @@ Claude Code / Cursor 配置：
 ```bash
 git clone https://github.com/xuange-hu/civet && cd civet
 pip install -e ".[mcp]"
-PYTHONPATH=src pytest -q     # 163 个测试
+PYTHONPATH=src pytest -q     # 183 个测试
 ```
 
 新增一条规则要动三处：`rules.py`（id、严重级、why、fix）、`analyze.py`（检测逻辑）、

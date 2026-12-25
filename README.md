@@ -256,7 +256,7 @@ pipeline. They are being fixed, not suppressed.
 ```bash
 git clone https://github.com/xuange-hu/civet && cd civet
 pip install -e ".[mcp]"
-pytest -q                    # 177 tests
+pytest -q                    # 183 tests
 ```
 
 Adding a rule means touching three places: `rules.py` (id, severity, why, fix),
